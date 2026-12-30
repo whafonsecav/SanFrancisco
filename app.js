@@ -1,6 +1,6 @@
 /* San Francisco: un paso a la vez. Los datos llegan cifrados; la clave vive solo en el dispositivo. */
 'use strict';
-var V = '1.1.0', KL = 'sf_key', SL = 'sf_state', PL = 'sf_docs', D = null, KEY = null, TAB = 'ahora', REAL = false, REALT = 0, INST = null, DIA = null;
+var V = '1.2.0', KL = 'sf_key', SL = 'sf_state', PL = 'sf_docs', D = null, KEY = null, TAB = 'ahora', REAL = false, REALT = 0, INST = null, DIA = null;
 var view = document.getElementById('view'), $ = function (s) { return document.querySelector(s); };
 var DN = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], MN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -46,7 +46,7 @@ function X() {   // datos según el modo
   if (REAL) return D;
   if (!_pub) {
     var c = JSON.parse(JSON.stringify(D));
-    c.pre = c.pre.filter(function (p) { return !p.sec; }); c.regalos.forEach(function (g) { delete g.quien; delete g.mail; });
+    c.pre = c.pre.filter(function (p) { return !p.sec; }); c.regalos.forEach(function (g) { delete g.quien; delete g.mail; }); c.correos = [];
     c.dias.forEach(function (d) {
       if (d.pub) { Object.assign(d, d.pub); delete d.pub; }
       d.p.forEach(function (p) { if (p.pub) { Object.assign(p, p.pub); delete p.pub; } delete p.sec; });
@@ -101,14 +101,20 @@ function actual() {
   return hoyp[0] || v.filter(function (x) { return x.d.f > h && !S.hecho[x.p.id]; })[0];
 }
 function fila(ic, t, x) { return x ? '<div class="f f-' + ic + '"><b>' + t + '</b><p>' + esc(x) + '</p></div>' : ''; }
+function fin(p) { var m = +p.h.slice(0, 2) * 60 + +p.h.slice(3) + p.min; return h12(p2(Math.floor(m / 60) % 24) + ':' + p2(m % 60)); }
+function ol(a) { return a && a.length ? '<ol class="pasos">' + a.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>' : ''; }
+function pc(p, c) { return (p && p.length ? '<div class="f"><b>A favor</b>' + lista(p) + '</div>' : '') + (c && c.length ? '<div class="f"><b>En contra y cómo resolverlo</b>' + lista(c) + '</div>' : ''); }
+function boton(u, t, k) { return u ? '<a class="b ' + (k || '') + '" target="_blank" rel="noopener" href="' + esc(u) + '">' + t + '</a>' : ''; }
 function parada(x, n) {
+  var t = x.p.det || {}, rs = t.reservar;
   var p = x.p, r = p.regalo && D.regalos.filter(function (g) { return g.id === p.regalo; })[0], conf = r && r.estado === 'confirmado';
-  return '<article class="paso"><div class="hora">' + (/^OPC/.test(p.h) ? 'Plan B' : h12(p.h)) + '<span>' + (p.min >= 60 ? Math.floor(p.min / 60) + ' h' + (p.min % 60 ? ' ' + p.min % 60 + ' min' : '') : p.min + ' min') + '</span></div><h2>' + esc(p.l) + '</h2><p class="q">' + esc(p.q) + '</p>' +
+  return '<article class="paso"><div class="hora">' + (/^OPC/.test(p.h) ? 'Plan B' : h12(p.h)) + '<span>' + (p.min >= 60 ? Math.floor(p.min / 60) + ' h' + (p.min % 60 ? ' ' + p.min % 60 + ' min' : '') : p.min + ' min') + (/^OPC/.test(p.h) ? '' : ' · hasta las ' + fin(p)) + '</span></div><h2>' + esc(p.l) + '</h2><p class="q">' + esc(p.q) + '</p>' +
     (REAL && p.sec ? '<div class="sec">' + esc(p.sec) + '</div>' : '') +
     (r ? '<div class="est ' + (conf ? 'ok' : '') + '">' + (conf ? 'Regalo confirmado' : 'Regalo por confirmar') + (REAL && r.quien ? ' · ' + esc(r.quien) : '') + '</div>' : '') +
-    (p.como && p.tmin ? '<div class="ir"><p><b>Cómo llegar: ' + p.tmin + ' min' + (p.km ? ' · ' + String(p.km).replace('.', ',') + ' km' : '') + '</b><br>' + esc(p.como) + '</p>' + (p.lon < -100 || p.cop ? '<a class="b" target="_blank" rel="noopener" href="' + esc(mapa(p, x.prev && x.prev.lon < -100 ? x.prev : null)) + '">Abrir la ruta en el mapa</a>' : '') + '</div>' : '') +
+    (p.como && p.tmin ? '<div class="ir"><p><b>Cómo llegar: ' + p.tmin + ' min' + (p.km ? ' · ' + String(p.km).replace('.', ',') + ' km' : '') + '</b><br>' + esc(p.como) + '</p>' + (t.pasos && t.pasos.length ? '<details' + (n === 1 ? ' open' : '') + '><summary>Paso a paso para llegar</summary>' + ol(t.pasos) + '</details>' : '') + (t.transporte ? '<p><b>Pasaje:</b> ' + esc(t.transporte) + '</p>' : '') + (t.uber ? '<p><b>Si van en Uber:</b> ' + esc(t.uber) + '</p>' : '') + (p.lon < -100 || p.cop ? '<a class="b" target="_blank" rel="noopener" href="' + esc(mapa(p, x.prev && x.prev.lon < -100 ? x.prev : null)) + '">Abrir la ruta en el mapa</a>' : '') + '</div>' : '') +
+    (t.hacer && t.hacer.length ? '<b>Qué hacer aquí</b>' + ol(t.hacer) : '') + (rs && rs.que ? '<div class="ir"><p><b>Reservar o comprar:</b> ' + esc(rs.que) + (rs.precio ? ' · ' + esc(rs.precio) : '') + (rs.cuando ? '<br>' + esc(rs.cuando) : '') + '</p>' + boton(rs.link, 'Abrir la página', 'sec2') + '</div>' : '') + fila('on', 'Para comer algo', t.once) +
     '<div class="cost">' + (p.cop ? 'Cuesta hasta ' + cop(p.cop) : p.c ? (p.tarjeta ? 'Visa Infinite: ' : 'Gasten máximo ') + usd(p.c) + ' los dos' : 'Gratis o ya pagado') + '</div>' +
-    fila('ojo', 'Ojo', p.ojo) + '<details><summary>Ahorro, lluvia y foto</summary>' + (fila('ah', 'Para gastar menos', p.ah) + fila('ll', 'Si llueve', p.ll) + fila('fo', 'La foto', p.foto) || '<p>Nada especial aquí.</p>') + (p.lon < -100 ? '<p class="dir">' + esc(dirDe(p)) + '</p>' : '') + (p.web ? '<a target="_blank" rel="noopener" href="' + esc(p.web) + '">Página oficial</a>' : '') + '</details></article>';
+    fila('ojo', 'Ojo', p.ojo) + (t.bano || t.agua || t.pros ? '<details><summary>Baño, agua, a favor y en contra</summary>' + fila('ba', 'Baño', t.bano) + fila('ag', 'Agua', t.agua) + pc(t.pros, t.contras) + '</details>' : '') + '<details><summary>Ahorro, lluvia y foto</summary>' + (fila('ah', 'Para gastar menos', p.ah) + fila('ll', 'Si llueve', p.ll) + fila('fo', 'La foto', p.foto) || '<p>Nada especial aquí.</p>') + (p.lon < -100 ? '<p class="dir">' + esc(dirDe(p)) + '</p>' : '') + (p.web ? '<a target="_blank" rel="noopener" href="' + esc(p.web) + '">Página oficial</a>' : '') + '</details>' + fila('sg', 'Al terminar', t.al_terminar) + '</article>';
 }
 function tareaPre(t, i, n) {
   var h = hoy(), late = t.f < h, fut = t.f > h;
@@ -123,7 +129,7 @@ function vAhora() {
   if (enViaje()) {
     var a = actual(); if (!a) return '<article class="paso"><h2>Todo listo por hoy</h2><p class="q">Descansen.</p></article>';
     var v = viaje(), i = v.map(function (z) { return z.p.id; }).indexOf(a.p.id), s = v[i + 1];
-    return '<p class="mig">' + cap(fl(a.d.f)) + ' · ' + esc(a.d.titulo) + '</p>' + parada(a) + '<button class="b gr" data-hecho="' + a.p.id + '">Listo, ¿qué sigue?</button>' +
+    return '<p class="mig">' + cap(fl(a.d.f)) + ' · ' + esc(a.d.titulo) + '</p>' + parada(a, 1) + '<button class="b gr" data-hecho="' + a.p.id + '">Listo, ¿qué sigue?</button>' +
       (s ? '<div class="sig"><b>Después</b> ' + (s.d.f !== a.d.f ? fc(s.d.f) + ', ' : '') + h12(s.p.h) + ' · ' + esc(s.p.l) + '</div>' : '') + '<button class="b lin" data-dia="' + a.d.f + '">Ver todo el día</button>';
   }
   var ps = x.pre, t = ps.filter(function (p) { return !S.hecho[p.id]; })[0], dd = dif(hoy(), x.salida);
@@ -144,6 +150,7 @@ function vDia(f) {
   return '<button class="volver" data-tab="dias">‹ Todos los días</button><p class="mig">' + cap(fl(f)) + '</p><h1>' + esc(d.titulo) + '</h1><p>' + esc(d.resumen) + '</p>' + croquis(d.p) +
     '<div class="dat">' + (d.usd ? '<span><b>' + usd(d.usd) + '</b>del bolsillo diario</span>' : '') + (d.tar ? '<span><b>' + usd(d.tar) + '</b>con la Visa Infinite</span>' : '') + (d.km ? '<span><b>' + String(d.km).replace('.', ',') + ' km</b>a pie</span>' : '') + '</div>' +
     (d.sol ? '<p class="cli">Sol: ' + esc(d.sol.replace(/^\w/, function (c) { return c.toLowerCase(); }).replace(/\.$/, '')) + '. ' + esc(d.clima) + '</p>' : '') +
+    (d.onces ? fila('on', 'Onces', d.onces) : '') + (d.cuidado ? fila('ojo', 'Lo más difícil de hoy', d.cuidado) : '') +
     d.p.map(function (p, i) { var o = /^OPC/.test(p.h); if (!o && p.lon < -100 && p.lat > 37.7) n++;
       return '<details class="par' + (S.hecho[p.id] ? ' ok' : '') + '"><summary><span class="hh">' + (o ? 'Plan B' : h12(p.h)) + '</span><span class="ll">' + esc(p.l) + (p.tmin ? '<small>' + p.tmin + ' min de camino' + (p.c ? ' · ' + usd(p.c) : '') + '</small>' : '') + '</span>' + (!o && p.lon < -100 && p.lat > 37.7 ? '<i>' + n + '</i>' : '') + '</summary>' + parada({ p: p, prev: d.p[i - 1], d: d }) + '<button class="b lin" data-hecho="' + p.id + '">' + (S.hecho[p.id] ? 'Marcar como pendiente' : 'Marcar como lista') + '</button></details>'; }).join('');
 }
@@ -172,11 +179,31 @@ function vPapeles() {
 
 /* ---------- Más ---------- */
 var SUB = '';
+function hdet(h, i) {
+  var z = h.x; if (!z) return '<p>' + esc(h.ojo) + '</p>';
+  return '<p><b>Por qué está de ' + (i + 1) + '.º:</b> ' + esc(z.porque) + '</p><p><b>Precio:</b> ' + usd(h.usd) + ' (' + cop(h.usd * X().dinero.trm) + ') las 2 noches, los dos. ' + esc(z.visto) + '</p>' + (z.incluye && z.incluye.length ? '<p><b>Incluye:</b> ' + esc(z.incluye.join(', ')) + '</p>' : '') + pc(z.pros, z.contras) +
+    fila('', 'Entrada', z.entrada) + fila('', 'Salida', z.salida) + fila('', 'Si cancelan', z.cancelar) + (z.llegar_silvia && z.llegar_silvia.length ? '<details><summary>Cómo llegar desde donde Silvia</summary>' + ol([].concat(z.llegar_silvia)) + '</details>' : '') + fila('', 'De noche, después de la cena del 26', z.llegar_cena) + fila('', 'De ahí al aeropuerto', z.ir_sfo) + fila('ojo', 'La zona de noche', z.noche) + '<p class="dir">' + esc(h.d) + '</p>';
+}
+function opc(a) { return a.map(function (o) { return '<details class="par"><summary><span class="ll">' + esc(o.n) + '<small>' + esc(o.precio) + '</small></span></summary><div class="hd">' + fila('', 'Incluye', o.incluye) + fila('', 'Dónde se recoge', o.recoger) + fila('ojo', 'Ojo', o.ojo) + '<p class="mini">' + esc(o.fecha_precio || '') + '</p>' + boton(o.link, 'Ver y reservar', 'sec2') + '</div></details>'; }).join(''); }
+function vMover() {
+  var m = X().mover, c = m.carro, b = m.bici, u = m.bus, a = m.carro_app, s = function (t, h) { return '<section class="card"><h2>' + t + '</h2>' + h + '</section>'; }, g = function (t, h) { return '<details><summary>' + t + '</summary>' + h + '</details>'; };
+  return '<h1>Cómo moverse</h1><div class="rec"><p>' + esc(m.veredicto) + '</p></div>' +
+    s('Bus, tranvía y metro', '<b>Cómo pagar</b>' + ol(u.como_pagar) + '<p>' + esc(u.pase) + '</p>' + g('Tarifas', tabla(u.tarifas.map(function (r) { return [r[0], r[1], r[2]]; }))) + g('Las líneas que van a usar', u.lineas.map(function (r) { return '<div class="f"><b>' + esc(r[0]) + '</b><p>' + esc(r[1]) + '</p><p class="mini">' + esc(r[2]) + ' · ' + esc(r[3]) + '</p></div>'; }).join('')) + g('Consejos', lista(u.consejos))) +
+    s('Uber, Lyft y Waymo', '<p>' + esc(a.cuando) + '</p>' + tabla(a.precios) + g('Pedirlo sin hablar inglés', ol(a.pasos)) + g('Waymo, el carro sin conductor', '<p>' + esc(a.waymo) + '</p>') + g('Seguridad', lista(a.seguridad))) +
+    s('Alquilar carro', '<p>' + esc(c.veredicto) + '</p><div class="cost">Máximo que deben aceptar: ' + usd(c.maximo_usd_dia) + ' por día, todo incluido</div><p>' + esc(c.maximo_explica) + '</p>' + fila('', 'Mejor día', c.mejor_dia) + g('Lo que no dicen en el precio', tabla(c.costos_ocultos.map(function (r) { return [r[0], r[1], r[2]]; }))) + g('Requisitos', lista(c.requisitos)) + g('Ruta si lo alquilan', ol(c.ruta_sugerida))) + opc(c.opciones) +
+    s('Bicicleta', '<p>' + esc(b.veredicto) + '</p>' + g('Ruta', ol(b.ruta)) + g('Reglas', lista(b.reglas)) + fila('ojo', 'Ojo', b.ojo)) + opc(b.opciones) +
+    s('Baños y agua gratis', m['baños_agua'].map(function (r) { return '<div class="f"><b>' + esc(r[0]) + '</b><p>' + esc(r[1]) + '</p><p class="mini">' + esc(r[2]) + '</p></div>'; }).join('')) + g('De dónde salen estos datos', m.fuentes.map(function (f) { return '<p><a target="_blank" rel="noopener" href="' + esc(f[1]) + '">' + esc(f[0]) + '</a></p>'; }).join(''));
+}
+function vReservas() {
+  var x = X(), h = '<h1>Reservas y compras</h1><p>Todo lo que se reserva o se compra, con su página.</p><h2>Antes de viajar</h2>' + x.pre.filter(function (p) { return p.link; }).map(function (p) { return '<section class="card"><b>' + esc(p.t) + '</b><p>' + esc(p.q) + '</p><p class="mini">Entre el ' + fc(p.f) + ' y el ' + fc(p.lim) + (S.hecho[p.id] ? ' · Listo' : '') + '</p>' + boton(p.link, esc(p.linkt), 'sec2') + '</section>'; }).join('') + '<h2>Por día</h2>';
+  x.dias.forEach(function (d) { d.p.forEach(function (p) { var r = p.det && p.det.reservar; if (r && r.que) h += '<section class="card"><span class="mini">' + fc(d.f) + ', ' + (/^OPC/.test(p.h) ? 'plan B' : h12(p.h)) + ' · ' + esc(p.l) + '</span><p><b>' + esc(r.que) + '</b>' + (r.precio ? '<br>' + esc(r.precio) : '') + '</p><p class="mini">' + esc(r.cuando || '') + '</p>' + boton(r.link, 'Abrir la página', 'sec2') + '</section>'; }); });
+  return h;
+}
 function valor(h) { var o = S.oferta[h.id]; return o > 0 ? o : h.usd; }
 function vHotel() {
   var hs = X().hoteles, of = hs.filter(function (h) { return S.oferta[h.id] > 0 && S.oferta[h.id] <= 180; }).sort(function (a, b) { return S.oferta[a.id] - S.oferta[b.id]; })[0], rec = of || hs[0];
-  return '<h1>Hotel del 26 al 28</h1><p>Dos noches, los dos. Los precios ya suman impuestos y son del 30 de diciembre: pueden cambiar. Se reserva el viernes 8 de enero.</p><section class="rec"><span>Hoy reservaría este</span><b>' + esc(rec.n) + '</b><p>' + usd(valor(rec)) + ' las 2 noches' + (of ? ', el precio que te ofrecieron' : '. Es el más completo por ese precio') + '.</p></section>' +
-    hs.map(function (h, i) { return '<details class="par"><summary><span class="hh">' + (i + 1) + '</span><span class="ll">' + esc(h.n) + '<small>' + usd(valor(h)) + (S.oferta[h.id] ? ' ofrecido' : h.est ? ' estimado' : '') + ' · ' + esc(h.cal) + ' · ' + esc(h.b) + '</small></span>' + (S.hotel === h.id ? '<i>✓</i>' : '') + '</summary><div class="hd"><p>' + esc(h.ojo) + '</p>' + (REAL && h.oferta ? '<p class="mini">Le propusiste ' + usd(h.oferta) + ' por correo y quedaste abierto a su precio.</p>' : '') +
+  return '<h1>Hotel del 26 al 28</h1><p>Dos noches, los dos. Los precios ya suman impuestos y son del 30 de diciembre: pueden cambiar. Se reserva el viernes 8 de enero.</p>' + (X().criterio ? '<p class="mini">' + esc(X().criterio) + '</p>' : '') + '<section class="rec"><span>Hoy reservaría este</span><b>' + esc(rec.n) + '</b><p>' + usd(valor(rec)) + ' las 2 noches' + (of ? ', el precio que te ofrecieron' : '. Es el más completo por ese precio') + '.</p></section>' +
+    hs.map(function (h, i) { return '<details class="par"><summary><span class="hh">' + (i + 1) + '</span><span class="ll">' + esc(h.n) + '<small>' + usd(valor(h)) + (S.oferta[h.id] ? ' ofrecido' : h.est ? ' estimado' : '') + ' · ' + esc(h.cal) + ' · ' + esc(h.b) + '</small></span>' + (S.hotel === h.id ? '<i>✓</i>' : '') + '</summary><div class="hd">' + hdet(h, i) + (REAL && h.oferta ? '<p class="mini">Le propusiste ' + usd(h.oferta) + ' por correo y quedaste abierto a su precio.</p>' : '') +
       '<a class="b" target="_blank" rel="noopener" href="' + esc(h.web) + '">Ver y reservar</a>' + (h.web2 ? '<a class="b lin" target="_blank" rel="noopener" href="' + esc(h.web2) + '">Si está ocupado, este otro igual</a>' : '') + '<a class="b lin" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(h.n.replace(/ \(.*/, '') + ' ' + h.d) + '">Verlo en el mapa</a><div class="fg"><input class="i" inputmode="decimal" id="of_' + h.id + '" placeholder="Precio que te ofrecieron (total USD)" value="' + (S.oferta[h.id] || '') + '" aria-label="Precio ofrecido"><button class="b sec2" data-of="' + h.id + '">Guardar precio</button></div><button class="b gr" data-hotel="' + h.id + '">' + (S.hotel === h.id ? 'Este es mi hotel ✓' : 'Ya reservé este') + '</button></div></details>'; }).join('');
 }
 function tabla(t) { return '<div class="tb">' + t.map(function (r) { return '<p><span>' + esc(r[0]) + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + '</span><b>' + esc(r[1]) + '</b></p>'; }).join('') + '</div>'; }
@@ -184,7 +211,7 @@ function lista(a) { return '<ul>' + a.map(function (t) { return '<li>' + esc(t) 
 function vRegalos() {
   var gs = X().regalos, T = [['confirmado', 'Confirmado', 'Día y hora listos.'], ['ofrecido', 'Dijeron que sí, falta confirmar', 'No cuenten con esto hasta que pase a Confirmado.'], ['decidir', 'Descuentos por decidir', 'No son gratis.']];
   var ir = function (g, m, t) { return '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(g.d) + '&travelmode=' + m + '">' + t + '</a>'; };
-  return '<h1>Cosas gratis</h1><p class="mini">Revisado el ' + esc(X().regalos_act.replace(/\.$/, '')) + '. Se actualiza sola cuando hay respuestas nuevas.</p>' + T.map(function (t) {
+  return '<h1>Cosas gratis</h1><p class="mini">Revisado el ' + esc(X().regalos_act.replace(/\.$/, '')) + '. Se actualiza sola cuando hay respuestas nuevas.</p>' + ((X().correos || []).length ? '<h2>Cómo van los correos</h2>' + tabla(X().correos) : '') + T.map(function (t) {
     var l = gs.filter(function (g) { return g.estado === t[0]; }).sort(function (a, b) { return a.f < b.f ? -1 : 1; });
     return '<h2>' + t[1] + ' (' + l.length + ')</h2>' + (l.length ? '<p class="mini">' + t[2] + '</p>' : '<p>Todavía no hay.</p>') + l.map(function (g) {
       return '<details class="par"><summary><span class="hh">' + (g.f ? fc(g.f) : 'Sin fecha') + '</span><span class="ll">' + esc(g.n) + '<small>' + esc([g.h, g.lugar].filter(Boolean).join(' · ')) + '</small></span></summary><div class="hd"><p><b>Qué incluye:</b> ' + esc(g.incluye) + '</p><p><b>Lo que pagan:</b> ' + esc(g.pagan) + '</p>' +
@@ -203,7 +230,9 @@ function vMas() {
   if (SUB === 'sos') return back + '<h1>Emergencias</h1><a class="b rojo" href="tel:911">Llamar al 911</a>' + lista(x.emergencia);
   if (SUB === 'datos') return back + '<h1>Datos verificados</h1>' + x.hechos.map(function (h) { return '<details class="pre"><summary>' + esc(h.tema) + (h.verificado ? '' : ' · por confirmar') + '</summary><p>' + esc(h.dato) + '</p><p class="mini">' + esc(h.fuente) + '</p></details>'; }).join('');
   if (SUB === 'reg') return back + vRegalos();
-  var it = [['hotel', 'Hotel', '28 opciones, de la mejor a la menos buena'], ['pre', 'Antes del viaje', 'Todos los pasos, con fecha'], ['frases', 'Frases y traductor', 'Para mostrar en la pantalla'], ['sim', 'Internet y eSIM', 'Cuál comprar y cómo instalarla'], ['comida', 'Comer barato y planes gratis', ''], ['iphone', 'Cambiar el iPhone', 'Opcional, con cuentas claras'], ['sos', 'Emergencias', 'Teléfonos y qué hacer'], ['datos', 'Datos verificados', 'Horarios, tarifas y fuentes']];
+  if (SUB === 'mover') return back + vMover();
+  if (SUB === 'resv') return back + vReservas();
+  var it = [['resv', 'Reservas y compras', 'Todos los enlaces en un solo lugar']].concat(x.mover ? [['mover', 'Cómo moverse', 'Bus, Uber, carro, bici, baños y agua']] : [], [['pre', 'Antes del viaje', 'Todos los pasos, con fecha'], ['frases', 'Frases y traductor', 'Para mostrar en la pantalla'], ['sim', 'Internet y eSIM', 'Cuál comprar y cómo instalarla'], ['comida', 'Comer barato y planes gratis', ''], ['iphone', 'Cambiar el iPhone', 'Opcional, con cuentas claras'], ['sos', 'Emergencias', 'Teléfonos y qué hacer'], ['datos', 'Datos verificados', 'Horarios, tarifas y fuentes']]);
   var nc = x.regalos.filter(function (g) { return g.estado === 'confirmado'; }).length, no = x.regalos.filter(function (g) { return g.estado === 'ofrecido'; }).length;
   it.unshift(['reg', 'Cosas gratis', nc + ' confirmadas · ' + no + ' por confirmar']);
   return '<h1>Más</h1>' + it.map(function (i) { return '<button class="dia" data-ir="' + i[0] + '"><span><b>' + i[1] + '</b><small>' + i[2] + '</small></span></button>'; }).join('') +
@@ -228,7 +257,7 @@ function render(quieto) {
   if (!D) return; var y = window.scrollY, dd = dif(hoy(), D.salida);
   $('#tabs').hidden = false; $('#cuenta').textContent = dd > 0 ? (dd === 1 ? 'Mañana' : 'En ' + dd + ' días') : dd >= -6 ? 'Día ' + (1 - dd) : '';
   $('#sub').textContent = 'Del 22 al 28 de enero'; document.body.classList.toggle('real', REAL);
-  view.innerHTML = TAB === 'ahora' ? vAhora() : TAB === 'dias' ? (DIA ? vDia(DIA) : vDias()) : TAB === 'plata' ? vPlata() : TAB === 'papeles' ? vPapeles() : vMas();
+  view.innerHTML = TAB === 'ahora' ? vAhora() : TAB === 'dias' ? (DIA ? vDia(DIA) : vDias()) : TAB === 'hotel' ? vHotel() : TAB === 'plata' ? vPlata() : TAB === 'papeles' ? vPapeles() : vMas();
   Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.dataset.t === TAB); });
   window.scrollTo(0, quieto ? y : 0);
 }
@@ -239,7 +268,7 @@ document.addEventListener('click', function (ev) {
   if (d.t) { TAB = d.t; DIA = null; SUB = ''; render(); }
   else if (d.tab) { TAB = d.tab; DIA = null; SUB = ''; render(); }
   else if (d.dia) { TAB = 'dias'; DIA = d.dia; render(); }
-  else if ('ir' in d) { TAB = 'mas'; SUB = d.ir; render(); }
+  else if ('ir' in d) { TAB = d.ir === 'hotel' ? 'hotel' : 'mas'; SUB = d.ir === 'hotel' ? '' : d.ir; render(); }
   else if (d.hecho) { if (S.hecho[d.hecho]) delete S.hecho[d.hecho]; else S.hecho[d.hecho] = 1; save(); render(TAB !== 'ahora'); if (TAB === 'ahora') toast('Listo. Este es el siguiente paso.'); }
   else if (d.hotel) { S.hotel = d.hotel; save(); render(true); toast('Las rutas del 26 al 28 ya salen desde ese hotel'); }
   else if (d.of) { S.oferta[d.of] = num($('#of_' + d.of).value) || 0; save(); render(true); toast('Precio guardado'); }
