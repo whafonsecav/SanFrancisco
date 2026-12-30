@@ -1,6 +1,6 @@
 /* Funciona sin internet: primero la red (máximo 4 s), si no responde, la copia guardada. */
-const CACHE='sf-v4';
-const SHELL=['./','index.html','styles.css?v=4','app.js?v=4','qr.js?v=4','manifest.webmanifest','data/viaje.enc.json','icons/icon-192.png','icons/icon-512.png'];
+const CACHE='sf-v5';
+const SHELL=['./','index.html','styles.css?v=5','app.js?v=5','qr.js?v=5','manifest.webmanifest','data/viaje.enc.json','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 // Solo borra cachés viejos de ESTA app: Finanzas vive en el mismo dominio.
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('sf-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

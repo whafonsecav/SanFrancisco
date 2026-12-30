@@ -1,6 +1,6 @@
 /* San Francisco: un paso a la vez. Los datos llegan cifrados; la clave vive solo en el dispositivo. */
 'use strict';
-var V = '1.3.0', KL = 'sf_key', SL = 'sf_state', PL = 'sf_docs', D = null, KEY = null, TAB = 'ahora', REAL = false, REALT = 0, INST = null, DIA = null;
+var V = '1.4.0', KL = 'sf_key', SL = 'sf_state', PL = 'sf_docs', D = null, KEY = null, TAB = 'ahora', REAL = false, REALT = 0, INST = null, DIA = null;
 var view = document.getElementById('view'), $ = function (s) { return document.querySelector(s); };
 var DN = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], MN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -113,7 +113,7 @@ function parada(x, n) {
     (r ? '<div class="est ' + (conf ? 'ok' : '') + '">' + (conf ? 'Regalo confirmado' : 'Regalo por confirmar') + (REAL && r.quien ? ' · ' + esc(r.quien) : '') + '</div>' : '') +
     (p.como && p.tmin ? '<div class="ir"><p><b>Cómo llegar: ' + p.tmin + ' min' + (p.km ? ' · ' + String(p.km).replace('.', ',') + ' km' : '') + '</b><br>' + esc(p.como) + '</p>' + (t.pasos && t.pasos.length ? '<details' + (n === 1 ? ' open' : '') + '><summary>Paso a paso para llegar</summary>' + ol(t.pasos) + '</details>' : '') + (p.hotel && S.hotel && S.hotel !== X().hoteles[0].id ? '<p class="mini">Estos pasos son para ' + esc(X().hoteles[0].n) + '. Ustedes reservaron otro: usen el botón del mapa.</p>' : '') + (t.transporte ? '<p><b>Pasaje:</b> ' + esc(t.transporte) + '</p>' : '') + (t.uber ? '<p><b>Si van en Uber:</b> ' + esc(t.uber) + '</p>' : '') + (p.lon < -100 || p.cop ? '<a class="b" target="_blank" rel="noopener" href="' + esc(mapa(p, x.prev && x.prev.lon < -100 ? x.prev : null)) + '">Abrir la ruta en el mapa</a>' : '') + '</div>' : '') +
     (t.hacer && t.hacer.length ? '<b>Qué hacer aquí</b>' + ol(t.hacer) : '') + (rs && rs.que ? '<div class="ir"><p><b>Reservar o comprar:</b> ' + esc(rs.que) + (rs.precio ? ' · ' + esc(rs.precio) : '') + (rs.cuando ? '<br>' + esc(rs.cuando) : '') + '</p>' + boton(rs.link, 'Abrir la página', 'sec2') + '</div>' : '') + fila('on', 'Para comer algo', t.once) +
-    '<div class="cost">' + (p.cop ? 'Cuesta hasta ' + cop(p.cop) : p.c ? (p.tarjeta ? 'Visa Infinite: ' : 'Gasten máximo ') + usd(p.c) + ' los dos' : 'Gratis o ya pagado') + '</div>' +
+    '<div class="cost">' + (p.cop ? 'Cuesta hasta ' + cop(p.cop) : p.c ? (p.tarjeta ? 'Aparte del tope diario: ' : 'Gasten máximo ') + usd(p.c) + ' los dos' : 'Gratis o ya pagado') + '</div>' +
     fila('ojo', 'Ojo', p.ojo) + (t.bano || t.agua || t.pros ? '<details><summary>Baño, agua, a favor y en contra</summary>' + fila('ba', 'Baño', t.bano) + fila('ag', 'Agua', t.agua) + pc(t.pros, t.contras) + '</details>' : '') + '<details><summary>Ahorro, lluvia y foto</summary>' + (fila('ah', 'Para gastar menos', p.ah) + fila('ll', 'Si llueve', p.ll) + fila('fo', 'La foto', p.foto) || '<p>Nada especial aquí.</p>') + (p.lon < -100 ? '<p class="dir">' + esc(dirDe(p)) + '</p>' : '') + (p.web ? '<a target="_blank" rel="noopener" href="' + esc(p.web) + '">Página oficial</a>' : '') + '</details>' + fila('sg', 'Al terminar', t.al_terminar) + '</article>';
 }
 function tareaPre(t, i, n) {
@@ -148,7 +148,7 @@ function vDias() {
 function vDia(f) {
   var d = X().dias.filter(function (z) { return z.f === f; })[0], n = 0;
   return '<button class="volver" data-tab="dias">‹ Todos los días</button><p class="mig">' + cap(fl(f)) + '</p><h1>' + esc(d.titulo) + '</h1><p>' + esc(d.resumen) + '</p>' + croquis(d.p) +
-    '<div class="dat">' + (d.usd ? '<span><b>' + usd(d.usd) + '</b>del bolsillo diario</span>' : '') + (d.tar ? '<span><b>' + usd(d.tar) + '</b>con la Visa Infinite</span>' : '') + (d.km ? '<span><b>' + String(d.km).replace('.', ',') + ' km</b>a pie</span>' : '') + '</div>' +
+    '<div class="dat">' + (d.usd ? '<span><b>' + usd(d.usd) + '</b>del bolsillo diario</span>' : '') + (d.tar ? '<span><b>' + usd(d.tar) + '</b>aparte del tope diario</span>' : '') + (d.km ? '<span><b>' + String(d.km).replace('.', ',') + ' km</b>a pie</span>' : '') + '</div>' +
     (d.sol ? '<p class="cli">Sol: ' + esc(d.sol.replace(/^\w/, function (c) { return c.toLowerCase(); }).replace(/\.$/, '')) + '. ' + esc(d.clima) + '</p>' : '') +
     (d.onces ? fila('on', 'Onces', d.onces) : '') + (d.cuidado ? fila('ojo', 'Lo más difícil de hoy', d.cuidado) : '') +
     d.p.map(function (p, i) { var o = /^OPC/.test(p.h); if (!o && p.lon < -100 && p.lat > 37.7) n++;
@@ -163,7 +163,7 @@ function vPlata() {
     '<section class="card"><h2>Anotar un gasto</h2><div class="fg"><input class="i" id="gu" inputmode="decimal" placeholder="Dólares, por ejemplo 12,50" aria-label="Valor en dólares"><input class="i" id="gn" placeholder="¿En qué?" maxlength="60" aria-label="En qué"></div><button class="b" id="gok">Guardar gasto</button>' +
     g.slice(-6).reverse().map(function (x) { return '<div class="ga"><span>' + fc(x.f) + ' · ' + esc(x.n || 'Gasto') + '</span><b>' + usd(x.u) + '</b><button data-delg="' + x.i + '" aria-label="Borrar">×</button></div>'; }).join('') + '<p class="mini">Anota solo lo que pagan con la tarjeta en dólares o en efectivo.</p></section>' +
     '<section class="card"><h2>¿Cuánto es en pesos?</h2><input class="i" id="cv" inputmode="decimal" placeholder="Precio en dólares" aria-label="Precio en dólares"><p id="cr" class="res">Escribe un precio</p></section>' +
-    '<section class="card"><h2>Lo que tienen</h2><div class="tb"><p><span>Tarjeta en dólares</span><b>' + usd(m.cuenta) + '</b></p><p><span>Efectivo</span><b>' + usd(m.efectivo) + '</b></p>' + m.tarjeta.map(function (t) { return '<p><span>Visa Infinite: ' + esc(t[0]) + '</span><b>' + usd(t[1]) + '</b></p>'; }).join('') + '</div></section>' +
+    '<section class="card"><h2>Lo que tienen</h2><div class="tb"><p><span>Tarjeta en dólares, para el día a día</span><b>' + usd(m.cuenta) + '</b></p><p><span>Efectivo</span><b>' + usd(m.efectivo) + '</b></p>' + m.tarjeta.map(function (t) { return '<p><span>Aparte: ' + esc(t[0]) + '</span><b>' + usd(t[1]) + '</b></p>'; }).join('') + '</div></section>' +
     '<section class="card"><h2>Reglas para que alcance</h2><ol>' + m.reglas.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ol></section><section class="card"><h2>Cambiar pesos a dólares</h2><ol>' + m.cambio.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ol></section>';
 }
 
