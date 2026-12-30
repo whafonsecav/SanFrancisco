@@ -44,3 +44,4 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{#top,#tabs{display:none}body{background:#fff;font-size:12px;padding:0}.imp table{width:100%;border-collapse:collapse}.imp td{border-bottom:1px solid #ccc;padding:3px 6px;vertical-align:top}.imp h2{font-size:14px;margin:12px 0 4px;break-after:avoid}}
 .frase b{display:block;font-size:24px;line-height:1.25;margin:4px 0}.frase small,.frase p{color:var(--gris);margin:0}
+.modos{display:flex;flex-wrap:wrap;gap:8px}.modos a{flex:1;text-align:center;background:var(--mar);color:#fff;text-decoration:none;border-radius:10px;padding:12px 8px;font-size:15px;white-space:nowrap}

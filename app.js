@@ -1,6 +1,6 @@
 /* San Francisco: un paso a la vez. Los datos llegan cifrados; la clave vive solo en el dispositivo. */
 'use strict';
-var V = '1.0.0', KL = 'sf_key', SL = 'sf_state', PL = 'sf_docs', D = null, KEY = null, TAB = 'ahora', REAL = false, REALT = 0, INST = null, DIA = null;
+var V = '1.1.0', KL = 'sf_key', SL = 'sf_state', PL = 'sf_docs', D = null, KEY = null, TAB = 'ahora', REAL = false, REALT = 0, INST = null, DIA = null;
 var view = document.getElementById('view'), $ = function (s) { return document.querySelector(s); };
 var DN = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], MN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -46,7 +46,7 @@ function X() {   // datos según el modo
   if (REAL) return D;
   if (!_pub) {
     var c = JSON.parse(JSON.stringify(D));
-    c.pre = c.pre.filter(function (p) { return !p.sec; }); c.regalos = [];
+    c.pre = c.pre.filter(function (p) { return !p.sec; }); c.regalos.forEach(function (g) { delete g.quien; delete g.mail; });
     c.dias.forEach(function (d) {
       if (d.pub) { Object.assign(d, d.pub); delete d.pub; }
       d.p.forEach(function (p) { if (p.pub) { Object.assign(p, p.pub); delete p.pub; } delete p.sec; });
@@ -62,7 +62,10 @@ function pedirPin() {
   var go = function () { hash('sf:' + $('#pin').value).then(function (h) { if (h === D.pin) { REAL = true; REALT = Date.now(); cerrar(); render(); } else { $('#pin').value = ''; toast('Código incorrecto'); } }); };
   $('#pok').onclick = go; $('#pin').onkeydown = function (e) { if (e.key === 'Enter') go(); }; $('#pin').focus();
 }
-document.addEventListener('visibilitychange', function () { if (document.hidden && REAL) { REAL = false; cerrar(); render(); } else if (!document.hidden && D) render(); });
+document.addEventListener('visibilitychange', function () { if (document.hidden && REAL) { REAL = false; cerrar(); render(); } else if (!document.hidden && D) { render(); recargar(); } });
+var ULT = Date.now();
+function recargar() { if (Date.now() - ULT < 6e5) return; ULT = Date.now(); traer().then(function (d) { if (JSON.stringify(d) !== JSON.stringify(D)) { D = d; _pub = null; if ($('#modal').hidden) render(true); } }).catch(function () { }); }
+function traer() { return fetch('data/viaje.enc.json').then(function (r) { return r.json(); }).then(function (e) { return abrir(e, KEY); }); }
 setInterval(function () { if (REAL && Date.now() - REALT > 6e5) { REAL = false; cerrar(); render(); } else if (D && TAB === 'ahora' && $('#modal').hidden) render(true); }, 6e4);
 
 /* ---------- Mapas ---------- */
@@ -99,10 +102,10 @@ function actual() {
 }
 function fila(ic, t, x) { return x ? '<div class="f f-' + ic + '"><b>' + t + '</b><p>' + esc(x) + '</p></div>' : ''; }
 function parada(x, n) {
-  var p = x.p, r = p.regalo && D.regalos.filter(function (g) { return g.id === p.regalo; })[0], conf = r && S.reg[r.id];
+  var p = x.p, r = p.regalo && D.regalos.filter(function (g) { return g.id === p.regalo; })[0], conf = r && r.estado === 'confirmado';
   return '<article class="paso"><div class="hora">' + (/^OPC/.test(p.h) ? 'Plan B' : h12(p.h)) + '<span>' + (p.min >= 60 ? Math.floor(p.min / 60) + ' h' + (p.min % 60 ? ' ' + p.min % 60 + ' min' : '') : p.min + ' min') + '</span></div><h2>' + esc(p.l) + '</h2><p class="q">' + esc(p.q) + '</p>' +
     (REAL && p.sec ? '<div class="sec">' + esc(p.sec) + '</div>' : '') +
-    (r && REAL ? '<div class="est ' + (conf ? 'ok' : '') + '">' + (conf ? 'Regalo confirmado' : 'Regalo por confirmar') + ' · ' + esc(r.quien) + '</div>' : '') +
+    (r ? '<div class="est ' + (conf ? 'ok' : '') + '">' + (conf ? 'Regalo confirmado' : 'Regalo por confirmar') + (REAL && r.quien ? ' · ' + esc(r.quien) : '') + '</div>' : '') +
     (p.como && p.tmin ? '<div class="ir"><p><b>Cómo llegar: ' + p.tmin + ' min' + (p.km ? ' · ' + String(p.km).replace('.', ',') + ' km' : '') + '</b><br>' + esc(p.como) + '</p>' + (p.lon < -100 || p.cop ? '<a class="b" target="_blank" rel="noopener" href="' + esc(mapa(p, x.prev && x.prev.lon < -100 ? x.prev : null)) + '">Abrir la ruta en el mapa</a>' : '') + '</div>' : '') +
     '<div class="cost">' + (p.cop ? 'Cuesta hasta ' + cop(p.cop) : p.c ? (p.tarjeta ? 'Visa Infinite: ' : 'Gasten máximo ') + usd(p.c) + ' los dos' : 'Gratis o ya pagado') + '</div>' +
     fila('ojo', 'Ojo', p.ojo) + '<details><summary>Ahorro, lluvia y foto</summary>' + (fila('ah', 'Para gastar menos', p.ah) + fila('ll', 'Si llueve', p.ll) + fila('fo', 'La foto', p.foto) || '<p>Nada especial aquí.</p>') + (p.lon < -100 ? '<p class="dir">' + esc(dirDe(p)) + '</p>' : '') + (p.web ? '<a target="_blank" rel="noopener" href="' + esc(p.web) + '">Página oficial</a>' : '') + '</details></article>';
@@ -178,6 +181,17 @@ function vHotel() {
 }
 function tabla(t) { return '<div class="tb">' + t.map(function (r) { return '<p><span>' + esc(r[0]) + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + '</span><b>' + esc(r[1]) + '</b></p>'; }).join('') + '</div>'; }
 function lista(a) { return '<ul>' + a.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'; }
+function vRegalos() {
+  var gs = X().regalos, T = [['confirmado', 'Confirmado', 'Día y hora listos.'], ['ofrecido', 'Dijeron que sí, falta confirmar', 'No cuenten con esto hasta que pase a Confirmado.'], ['decidir', 'Descuentos por decidir', 'No son gratis.']];
+  var ir = function (g, m, t) { return '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(g.d) + '&travelmode=' + m + '">' + t + '</a>'; };
+  return '<h1>Cosas gratis</h1><p class="mini">Revisado el ' + esc(X().regalos_act.replace(/\.$/, '')) + '. Se actualiza sola cuando hay respuestas nuevas.</p>' + T.map(function (t) {
+    var l = gs.filter(function (g) { return g.estado === t[0]; }).sort(function (a, b) { return a.f < b.f ? -1 : 1; });
+    return '<h2>' + t[1] + ' (' + l.length + ')</h2>' + (l.length ? '<p class="mini">' + t[2] + '</p>' : '<p>Todavía no hay.</p>') + l.map(function (g) {
+      return '<details class="par"><summary><span class="hh">' + (g.f ? fc(g.f) : 'Sin fecha') + '</span><span class="ll">' + esc(g.n) + '<small>' + esc([g.h, g.lugar].filter(Boolean).join(' · ')) + '</small></span></summary><div class="hd"><p><b>Qué incluye:</b> ' + esc(g.incluye) + '</p><p><b>Lo que pagan:</b> ' + esc(g.pagan) + '</p>' +
+        (g.ahorro ? '<p><b>Se ahorran:</b> ' + usd(g.ahorro) + '</p>' : '') + (g.falta && g.estado !== 'confirmado' ? fila('ojo', 'Falta', g.falta) : '') + (g.pasos && g.pasos.length ? '<b>Al llegar</b><ol>' + g.pasos.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ol>' : '') +
+        (g.d ? '<div class="ir"><p><b>Dónde:</b> ' + esc(g.d) + '</p>' + (g.como ? '<p><b>Desde la parada anterior: ' + g.tmin + ' min</b><br>' + esc(g.como) + '</p>' : '') + '<p class="modos">' + ir(g, 'transit', 'En bus o metro') + ir(g, 'walking', 'A pie') + ir(g, 'driving', 'En carro') + '</p></div>' : '') +
+        (g.f ? '<button class="b lin" data-dia="' + g.f + '">Ver ese día completo</button>' : '') + (REAL && g.quien ? '<p class="mini">Contacto: ' + esc(g.quien) + (g.mail ? ' · ' + esc(g.mail) : '') + '</p>' : '') + '</div></details>'; }).join(''); }).join('');
+}
 function vMas() {
   var x = X(), back = '<button class="volver" data-ir="">‹ Más</button>';
   if (SUB === 'hotel') return back + vHotel();
@@ -188,9 +202,10 @@ function vMas() {
   if (SUB === 'frases') return back + '<h1>Hablar sin saber inglés</h1><p>Muestra la frase en la pantalla. Para conversar, usa el traductor.</p><a class="b" target="_blank" rel="noopener" href="https://translate.google.com/?sl=es&tl=en&op=translate">Abrir Google Traductor</a>' + x.frases.map(function (f) { return '<section class="card frase"><small>' + esc(f[0]) + '</small><b lang="en">' + esc(f[1]) + '</b><p>Se dice: ' + esc(f[2]) + '</p></section>'; }).join('');
   if (SUB === 'sos') return back + '<h1>Emergencias</h1><a class="b rojo" href="tel:911">Llamar al 911</a>' + lista(x.emergencia);
   if (SUB === 'datos') return back + '<h1>Datos verificados</h1>' + x.hechos.map(function (h) { return '<details class="pre"><summary>' + esc(h.tema) + (h.verificado ? '' : ' · por confirmar') + '</summary><p>' + esc(h.dato) + '</p><p class="mini">' + esc(h.fuente) + '</p></details>'; }).join('');
-  if (SUB === 'reg' && REAL) return back + '<h1>Regalos</h1><p>Toca el botón cuando respondan con la fecha confirmada.</p>' + x.regalos.map(function (r) { return '<section class="card"><h2>' + esc(r.n) + '</h2><p>' + cap(fl(r.f)) + ', ' + esc(r.h) + ' · ' + esc(r.d) + '<br>Contacto: ' + esc(r.quien) + '</p><button class="b ' + (S.reg[r.id] ? 'gr' : 'sec2') + '" data-reg="' + r.id + '">' + (S.reg[r.id] ? 'Confirmado ✓' : 'Marcar como confirmado') + '</button></section>'; }).join('');
+  if (SUB === 'reg') return back + vRegalos();
   var it = [['hotel', 'Hotel', '28 opciones, de la mejor a la menos buena'], ['pre', 'Antes del viaje', 'Todos los pasos, con fecha'], ['frases', 'Frases y traductor', 'Para mostrar en la pantalla'], ['sim', 'Internet y eSIM', 'Cuál comprar y cómo instalarla'], ['comida', 'Comer barato y planes gratis', ''], ['iphone', 'Cambiar el iPhone', 'Opcional, con cuentas claras'], ['sos', 'Emergencias', 'Teléfonos y qué hacer'], ['datos', 'Datos verificados', 'Horarios, tarifas y fuentes']];
-  if (REAL) it.unshift(['reg', 'Regalos que les ofrecieron', 'Fechas, contactos y si ya confirmaron']);
+  var nc = x.regalos.filter(function (g) { return g.estado === 'confirmado'; }).length, no = x.regalos.filter(function (g) { return g.estado === 'ofrecido'; }).length;
+  it.unshift(['reg', 'Cosas gratis', nc + ' confirmadas · ' + no + ' por confirmar']);
   return '<h1>Más</h1>' + it.map(function (i) { return '<button class="dia" data-ir="' + i[0] + '"><span><b>' + i[1] + '</b><small>' + i[2] + '</small></span></button>'; }).join('') +
     '<section class="card"><h2>Alarmas</h2><p>Descarga las alarmas y ábrelas con el calendario del celular. Te avisan cada paso, incluso con la app cerrada.</p><button class="b sec2" id="ics">Descargar alarmas</button></section><section class="card"><h2>Instalar y compartir</h2><button class="b sec2" id="inst">Instalar en este celular</button><button class="b lin" id="qr">Mostrar QR para otro celular</button><button class="b lin" id="imp">Imprimir el itinerario</button></section><p class="mini c">Versión ' + V + ' · datos del ' + esc(x.version) + '</p>';
 }
@@ -226,7 +241,6 @@ document.addEventListener('click', function (ev) {
   else if (d.dia) { TAB = 'dias'; DIA = d.dia; render(); }
   else if ('ir' in d) { TAB = 'mas'; SUB = d.ir; render(); }
   else if (d.hecho) { if (S.hecho[d.hecho]) delete S.hecho[d.hecho]; else S.hecho[d.hecho] = 1; save(); render(TAB !== 'ahora'); if (TAB === 'ahora') toast('Listo. Este es el siguiente paso.'); }
-  else if (d.reg) { S.reg[d.reg] = !S.reg[d.reg]; save(); render(true); }
   else if (d.hotel) { S.hotel = d.hotel; save(); render(true); toast('Las rutas del 26 al 28 ya salen desde ese hotel'); }
   else if (d.of) { S.oferta[d.of] = num($('#of_' + d.of).value) || 0; save(); render(true); toast('Precio guardado'); }
   else if (d.delg) { S.gastos = S.gastos.filter(function (g) { return g.i !== d.delg; }); save(); render(true); }
@@ -250,6 +264,6 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
   var m = location.hash.match(/k=([A-Za-z0-9_-]{40,})/); if (m) { ls(KL, m[1]); history.replaceState(null, '', location.pathname + location.search); }
   KEY = lg(KL) || (m && m[1]); if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
   if (!KEY) return;
-  fetch('data/viaje.enc.json').then(function (r) { return r.json(); }).then(function (e) { return abrir(e, KEY); }).then(function (d) { D = d; TABU = new RegExp(d.tabu, 'i'); render(); if (m && !matchMedia('(display-mode: standalone)').matches) setTimeout(function () { toast('Instálala: Más → Instalar en este celular'); }, 900); })
+  traer().then(function (d) { D = d; TABU = new RegExp(d.tabu, 'i'); render(); if (m && !matchMedia('(display-mode: standalone)').matches) setTimeout(function () { toast('Instálala: Más → Instalar en este celular'); }, 900); })
     .catch(function (e) { console.warn(e); view.innerHTML = '<section class="lock"><h1>No se pudo abrir</h1><p>Entra otra vez desde Finanzas → Metas → San Francisco. Si no tienes internet, ábrela primero una vez con wifi.</p></section>'; });
 })();
