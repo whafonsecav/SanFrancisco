@@ -1,6 +1,6 @@
 /* San Francisco: un paso a la vez. Los datos llegan cifrados; la clave vive solo en el dispositivo. */
 'use strict';
-var V = '1.4.0', KL = 'sf_key', SL = 'sf_state', PL = 'sf_docs', D = null, KEY = null, TAB = 'ahora', REAL = false, REALT = 0, INST = null, DIA = null;
+var V = '1.5.0', KL = 'sf_key', SL = 'sf_state', PL = 'sf_docs', D = null, KEY = null, TAB = 'ahora', REAL = false, REALT = 0, INST = null, DIA = null;
 var view = document.getElementById('view'), $ = function (s) { return document.querySelector(s); };
 var DN = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], MN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -65,7 +65,7 @@ function pedirPin() {
 document.addEventListener('visibilitychange', function () { if (document.hidden && REAL) { REAL = false; cerrar(); render(); } else if (!document.hidden && D) { render(); recargar(); } });
 var ULT = Date.now();
 function recargar() { if (Date.now() - ULT < 6e5) return; ULT = Date.now(); traer().then(function (d) { if (JSON.stringify(d) !== JSON.stringify(D)) { D = d; _pub = null; if ($('#modal').hidden) render(true); } }).catch(function () { }); }
-function traer() { return fetch('data/viaje.enc.json').then(function (r) { return r.json(); }).then(function (e) { return abrir(e, KEY); }); }
+function traer(k) { return fetch('data/viaje.enc.json').then(function (r) { if (!r.ok) throw new Error('red'); return r.json(); }).then(function (e) { return abrir(e, k || KEY); }); }
 setInterval(function () { if (REAL && Date.now() - REALT > 6e5) { REAL = false; cerrar(); render(); } else if (D && TAB === 'ahora' && $('#modal').hidden) render(true); }, 6e4);
 
 /* ---------- Mapas ---------- */
@@ -289,10 +289,40 @@ document.addEventListener('change', function (e) {
 });
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INST = e; });
 
-(function () {
-  var m = location.hash.match(/k=([A-Za-z0-9_-]{40,})/); if (m) { ls(KL, m[1]); history.replaceState(null, '', location.pathname + location.search); }
-  KEY = lg(KL) || (m && m[1]); if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
-  if (!KEY) return;
-  traer().then(function (d) { D = d; TABU = new RegExp(d.tabu, 'i'); render(); if (m && !matchMedia('(display-mode: standalone)').matches) setTimeout(function () { toast('Instálala: Más → Instalar en este celular'); }, 900); })
-    .catch(function (e) { console.warn(e); view.innerHTML = '<section class="lock"><h1>No se pudo abrir</h1><p>Entra otra vez desde Finanzas → Metas → San Francisco. Si no tienes internet, ábrela primero una vez con wifi.</p></section>'; });
-})();
+/* ---------- Entrada: la llave puede venir en el enlace, estar guardada aquí o salir sola de Finanzas (mismo sitio, mismo navegador) ---------- */
+var FIN = '/Finanzas/', ABRIENDO = false;
+function deFinanzas(k) {   // con la llave de Finanzas se lee, dentro de este dispositivo, la del viaje
+  return fetch(FIN + 'data/plan.enc.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('red'); return r.json(); })
+    .then(function (e) { return abrir(e, k); }).then(function (p) { var m = String(p.viajeUrl || '').match(/k=([A-Za-z0-9_-]{40,})/); if (!m) throw new Error('sin enlace'); return m[1]; });
+}
+function probar(k) { return traer(k).then(function (d) { KEY = k; ls(KL, k); return d; }); }
+function entrar(pegada) {
+  if (ABRIENDO) return; ABRIENDO = true;
+  var h = location.hash.match(/k=([A-Za-z0-9_-]{40,})/); if (h) history.replaceState(null, '', location.pathname + location.search);
+  var ks = [pegada, h && h[1], lg(KL)].filter(function (x, i, a) { return x && a.indexOf(x) === i; }), fk = [pegada, lg('fin_key')].filter(Boolean), red = false;
+  function falla(e) { if (e && (e.name === 'TypeError' || e.message === 'red')) red = true; }
+  var p = Promise.reject(new Error('inicio'));
+  ks.forEach(function (k) { p = p.catch(function (e) { falla(e); return probar(k); }); });
+  fk.forEach(function (k) { p = p.catch(function (e) { falla(e); return deFinanzas(k).then(probar); }); });
+  p.then(function (d) {
+    D = d; TABU = new RegExp(d.tabu, 'i'); document.body.classList.remove('cerrada'); render();
+    if (h && !matchMedia('(display-mode: standalone)').matches) setTimeout(function () { toast('Instálala: Más → Instalar en este celular'); }, 900);
+  }).catch(function (e) { falla(e); console.warn(e); candado(red ? 'red' : pegada ? 'mala' : ''); }).then(function () { ABRIENDO = false; });
+}
+function candado(por) {
+  var enFin = !!lg('fin_key');
+  view.innerHTML = '<section class="lock"><h1>' + (por === 'red' ? 'No hay internet' : 'Falta la llave') + '</h1>' +
+    (por === 'red' ? '<p>Revisa el wifi o los datos y toca el botón.</p><button class="b" id="otra">Intentar otra vez</button>'
+      : (por === 'mala' ? '<p><b>Esa llave no abre el viaje.</b> Copia otra vez el enlace completo.</p>' : '<p>' + (enFin ? 'La llave guardada en este navegador ya no sirve.' : 'Este navegador todavía no tiene la llave. Solo se hace una vez.') + '</p>') +
+        '<ol class="lk"><li>Abre Finanzas, donde sí te funciona.</li><li>Toca <b>Más</b> → <b>Copiar la llave de San Francisco</b>.</li><li>Vuelve aquí y toca <b>Pegar y abrir</b>.</li></ol>' +
+        '<button class="b" id="pegar">Pegar y abrir</button><label for="lk">Si el botón no pega, mantén el dedo aquí y elige Pegar</label><input id="lk" autocomplete="off" autocapitalize="off" spellcheck="false">') + '</section>';
+  function usar(t) { var m = String(t || '').match(/[A-Za-z0-9_-]{40,}/g); if (!m) return toast('Ahí no hay una llave. Cópiala otra vez.'); entrar(m[m.length - 1]); }
+  if ($('#otra')) $('#otra').onclick = function () { entrar(); };
+  if ($('#pegar')) $('#pegar').onclick = function () { if ($('#lk').value) return usar($('#lk').value); if (!navigator.clipboard || !navigator.clipboard.readText) return $('#lk').focus(); navigator.clipboard.readText().then(usar, function () { $('#lk').focus(); toast('Mantén el dedo en la casilla y elige Pegar'); }); };
+  if ($('#lk')) $('#lk').oninput = function () { if (this.value.length >= 40) usar(this.value); };
+}
+// Si la página ya estaba abierta (en el candado), al llegar desde Finanzas o al volver a ella intenta de nuevo.
+window.addEventListener('hashchange', function () { if (/k=/.test(location.hash)) entrar(); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden && !D && (lg(KL) || lg('fin_key'))) entrar(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
+entrar();
